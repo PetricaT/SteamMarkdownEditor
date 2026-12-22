@@ -7,6 +7,8 @@
     <title>Online Steam Markdown editor</title>
     <link rel="stylesheet" href="css/style.css">
     <script src="src/main.js" defer></script>
+    <script src="src/syntaxHighlighter.js" defer></script>
+    <script src="src/markdownEngine.js" defer></script>
     <script src="src/codeHandler.js" defer></script>
     <link rel="icon" type="image/x-icon" href="images/favicon.ico">
 </head>
@@ -28,14 +30,17 @@
     <div id="app">
         <div id="markdown">
             <div class="panel-header">Editor</div>
-            <div class="editor-settings" title="This option is currently disabled as it breaks line numbering. Will be fixed in the future">
-                <input type="checkbox" class="is-disabled" id="wrap-text" onchange="updatePreview('wrap-text')" disabled>
+            <div class="editor-settings">
+                <input type="checkbox" id="wrap-text" onchange="updatePreview('wrap-text')" checked>
                 <label class="no-select" for="wrap-text">Wrap-around text</label>
             </div>
             
             <div id="editor-wrapper">
-                <div id="line-numbers"></div>
-                <textarea spellcheck="false" id="editor" oninput="saveValue(this); updateLineNumbers()" placeholder="Write your guide :3"></textarea>
+                <div id="line-numbers" aria-hidden="true"></div>
+                <div id="editor-stage">
+                    <pre id="highlighted-editor" aria-hidden="true"></pre>
+                    <textarea spellcheck="false" id="editor" wrap="soft" oninput="saveValue(this)" placeholder="Write your guide :3"></textarea>
+                </div>
             </div>
         </div>
         <div id="preview">
@@ -66,6 +71,12 @@
                 <td>headings</td>
                 <td>spoiler tags</td>
                 <td>lists</td>
+            </tr>
+            <tr>
+                <td>quotes</td>
+                <td>code blocks</td>
+                <td>tables</td>
+                <td>noparse / hr / embeds</td>
             </tr>
         </table>
     </footer>

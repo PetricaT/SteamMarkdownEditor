@@ -1,9 +1,17 @@
-document.getElementById("editor").value = loadValue("editor");
-
-const HighlightedTextArea = document.getElementById("highlighted-editor");
 const EditorTextArea = document.getElementById("editor");
+const HighlightedTextArea = document.getElementById("highlighted-editor");
+const LineNumbersEl = document.getElementById("line-numbers");
+const PreviewContainer = document.getElementById("preview-container");
+const WrapCheckbox = document.getElementById("wrap-text");
+const CompactCheckbox = document.getElementById("compact-view");
 
-updatePreview("editor-change");
+const EDITOR_PADDING_BOTTOM = 8;
+
+// Restore persisted state
+EditorTextArea.value = loadValue("editor");
+
+const savedWrap = localStorage.getItem("editor-wrap");
+WrapCheckbox.checked = savedWrap === null ? true : savedWrap === "true";
 
 // Saving and loading functions
 function saveValue(e) {
@@ -20,107 +28,130 @@ function loadValue(v) {
     return localStorage.getItem(v);
 }
 
-// Editor settings
+function applyWrapMode() {
+    const wrapEnabled = WrapCheckbox.checked;
+    EditorTextArea.wrap = wrapEnabled ? "soft" : "off";
+    EditorTextArea.classList.toggle("no-wrap", !wrapEnabled);
+    HighlightedTextArea.classList.toggle("no-wrap", !wrapEnabled);
+}
+
+function syncEditorScroll() {
+    HighlightedTextArea.scrollTop = EditorTextArea.scrollTop;
+    HighlightedTextArea.scrollLeft = EditorTextArea.scrollLeft;
+    LineNumbersEl.scrollTop = EditorTextArea.scrollTop;
+}
+
+function renderHighlightedEditor() {
+    if (typeof highlightSteamMarkdown === "function") {
+        HighlightedTextArea.innerHTML = highlightSteamMarkdown(EditorTextArea.value);
+    } else {
+        HighlightedTextArea.textContent = EditorTextArea.value;
+    }
+    updateLineNumbers();
+}
+
+// Editor settings and updates
 function updatePreview(operation) {
     switch (operation) {
         case "compact-view":
-            if (document.getElementById("compact-view").checked) {
-                document.getElementById("preview-container").style.maxWidth = "423px";
+            if (CompactCheckbox.checked) {
+                PreviewContainer.style.maxWidth = "423px";
             } else {
-                document.getElementById("preview-container").style.maxWidth = "638px";
+                PreviewContainer.style.maxWidth = "638px";
             }
             break;
         case "wrap-text":
-            if (document.getElementById("wrap-text").checked) {
-                document.getElementById("editor").style.whiteSpace = "pre-wrap";
-            } else {
-                document.getElementById("editor").style.whiteSpace = "pre";
-            }
+            localStorage.setItem("editor-wrap", String(WrapCheckbox.checked));
+            applyWrapMode();
+            updateLineNumbers();
             break;
         case "editor-change":
-            // HighlightedTextArea.innerHTML = EditorTextArea.value;
+            renderHighlightedEditor();
             parseMarkdown();
             break;
-
         default:
             break;
     }
 }
 
 function parseMarkdown() {
-    var text = document.getElementById("editor").value;
-    text = '<br><br>' + text;
-    var untrustedDomain = "";
-    // Parse bold tags
-    text = text.replaceAll("[b]", "<b>");
-    text = text.replaceAll("[/b]", "</b>");
-    // Parse italic tags
-    text = text.replaceAll("[i]", "<i>");
-    text = text.replaceAll("[/i]", "</i>");
-    // Parse underline tags
-    text = text.replaceAll("[u]", "<u>");
-    text = text.replaceAll("[/u]", "</u>");
-    // Parse strike tags
-    text = text.replaceAll("[strike]", "<s>");
-    text = text.replaceAll("[/strike]", "</s>");
-    // Parse spoiler
-    text = text.replaceAll("[spoiler]", "<span class='preview-spoiler'><span>");
-    text = text.replaceAll("[/spoiler]", "</span></span>");
-    // Parse headear1-3
-    text = text.replaceAll("[h1]", "<h1 class='preview-header'>");
-    text = text.replaceAll("[/h1]", "</h1>");
-    text = text.replaceAll("[h2]", "<h2 class='preview-header'>");
-    text = text.replaceAll("[/h2]", "</h2>");
-    text = text.replaceAll("[h3]", "<h3 class='preview-header'>");
-    text = text.replaceAll("[/h3]", "</h3>");
-    // Parse horizontal rule
-    text = text.replaceAll("[hr]", "<hr>");
-    // Parse list
-    text = text.replaceAll("[list]", "<ul>");
-    text = text.replaceAll("[/list]", "</li></ul>");
-    // Parse ordered list
-    text = text.replaceAll("[olist]", "<ol>");
-    text = text.replaceAll("[/olist]", "</li></ol>");
-    text = text.replaceAll("[*]", "<li>");
-    // Parse code block
-    text = text.replaceAll("[code]", "<pre class='preview-code-block'><code>");
-    text = text.replaceAll("[/code]", "</code></pre>");
-
-    // Parse newlines
-    text = text.replaceAll(/\n/g, "<br>");
-    // Parse hyperlinks
-    text = text.replaceAll(/\[url=(.*?)\](.*?)\[\/url\]/g, (orig, url, text) => {
-        // Handle invalid URLs
-        try {
-            var domain = new URL(url).hostname; // Errors on invalid urls (don't contain http://)
-        } catch (error) {
-            if (error.message.includes("is not a valid URL.")) {
-                url = "http://" + url;
-            } else {
-                throw error;
-            }
-        }
-
-        if (!url.includes("steampowered") && !url.includes("steamcommunity")) {
-            if(domain == undefined) {
-                domain = url.split("/")[2];
-            }
-            untrustedDomain = `<div class="untrusted-domain">[${domain}]</div>`;
-        }
-        return `<a href="${url}" class="link-preview" target="_blank">${text}</a>${untrustedDomain}`;
-    });
-    document.getElementById("preview-container").innerHTML = text;
-    return;
+    var text = EditorTextArea.value;
+    var parsed = typeof parseSteamMarkdown === "function" ? parseSteamMarkdown(text) : text;
+    PreviewContainer.innerHTML = "<br><br>" + parsed;
 }
 
 function updateLineNumbers() {
-    var editor = document.getElementById("editor");
-    var lineNumbers = document.getElementById("line-numbers");
-    var lines = editor.value.split("\n");
-    var lineNumbersHTML = "";
-    for (var i = 0; i < lines.length; i++) {
-        lineNumbersHTML += "<span>" + (i + 1) + "</span>";
+    const clientW = EditorTextArea.clientWidth;
+    const clientH = EditorTextArea.clientHeight;
+    const scrollbarH = Math.max(0, EditorTextArea.offsetHeight - clientH);
+
+    // Match mirror viewport dimensions exactly to textarea's inner drawable box
+    if (clientW > 0) {
+        HighlightedTextArea.style.width = clientW + "px";
     }
-    lineNumbers.innerHTML = lineNumbersHTML;
+    if (clientH > 0) {
+        HighlightedTextArea.style.height = clientH + "px";
+    }
+    LineNumbersEl.style.paddingBottom = EDITOR_PADDING_BOTTOM + scrollbarH + "px";
+
+    const lineEls = HighlightedTextArea.children;
+    const heights = new Array(lineEls.length);
+    for (let i = 0; i < lineEls.length; i++) {
+        heights[i] = lineEls[i].getBoundingClientRect().height;
+    }
+
+    let lineNumbersHTML = "";
+    for (let i = 0; i < heights.length; i++) {
+        const h = heights[i] > 0 ? heights[i] : 19;
+        lineNumbersHTML += `<span style="height:${h}px">${i + 1}</span>`;
+    }
+    LineNumbersEl.innerHTML = lineNumbersHTML;
+
+    // If widening the gutter (e.g. crossing 100/1000 lines) narrowed the textarea, re-measure once
+    if (EditorTextArea.clientWidth !== clientW && EditorTextArea.clientWidth > 0) {
+        HighlightedTextArea.style.width = EditorTextArea.clientWidth + "px";
+        const adjustedEls = HighlightedTextArea.children;
+        let adjustedHTML = "";
+        for (let i = 0; i < adjustedEls.length; i++) {
+            const h = adjustedEls[i].getBoundingClientRect().height || 19;
+            adjustedHTML += `<span style="height:${h}px">${i + 1}</span>`;
+        }
+        LineNumbersEl.innerHTML = adjustedHTML;
+    }
+
+    syncEditorScroll();
 }
-updateLineNumbers();
+
+// Keep mirror and line numbers synced on scroll and resize
+EditorTextArea.addEventListener("scroll", syncEditorScroll, { passive: true });
+LineNumbersEl.addEventListener(
+    "wheel",
+    function (event) {
+        EditorTextArea.scrollTop += event.deltaY;
+    },
+    { passive: true }
+);
+
+if (typeof ResizeObserver !== "undefined") {
+    let resizeRaf = null;
+    const editorResizeObserver = new ResizeObserver(function () {
+        if (resizeRaf !== null) {
+            cancelAnimationFrame(resizeRaf);
+        }
+        resizeRaf = requestAnimationFrame(function () {
+            resizeRaf = null;
+            updateLineNumbers();
+        });
+    });
+    editorResizeObserver.observe(EditorTextArea);
+} else {
+    window.addEventListener("resize", updateLineNumbers);
+}
+
+// Re-measure after fonts finish loading so metrics stay exact
+if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(updateLineNumbers);
+}
+
+applyWrapMode();
+updatePreview("editor-change");
