@@ -4,6 +4,7 @@ const LineNumbersEl = document.getElementById("line-numbers");
 const PreviewContainer = document.getElementById("preview-container");
 const WrapCheckbox = document.getElementById("wrap-text");
 const CompactCheckbox = document.getElementById("compact-view");
+const EditorTooltip = document.getElementById("editor-tooltip");
 
 const EDITOR_PADDING_BOTTOM = 8;
 
@@ -39,9 +40,74 @@ function syncEditorScroll() {
     HighlightedTextArea.scrollTop = EditorTextArea.scrollTop;
     HighlightedTextArea.scrollLeft = EditorTextArea.scrollLeft;
     LineNumbersEl.scrollTop = EditorTextArea.scrollTop;
+    hideEditorTooltip();
+}
+
+function hideEditorTooltip() {
+    if (!EditorTooltip) return;
+    EditorTooltip.hidden = true;
+}
+
+function findDiagnosticAtPoint(clientX, clientY) {
+    const diagNodes = HighlightedTextArea.querySelectorAll("[data-diag]");
+    for (let i = 0; i < diagNodes.length; i++) {
+        const node = diagNodes[i];
+        const rects = node.getClientRects();
+        for (let r = 0; r < rects.length; r++) {
+            const rect = rects[r];
+            if (
+                clientX >= rect.left - 1 &&
+                clientX <= rect.right + 1 &&
+                clientY >= rect.top - 1 &&
+                clientY <= rect.bottom + 3
+            ) {
+                return {
+                    message: node.getAttribute("data-diag"),
+                    severity: node.getAttribute("data-severity") || "warning",
+                    rect,
+                };
+            }
+        }
+    }
+    return null;
+}
+
+function handleEditorHover(event) {
+    if (!EditorTooltip || typeof HighlightedTextArea.querySelectorAll !== "function") return;
+    const hit = findDiagnosticAtPoint(event.clientX, event.clientY);
+    if (!hit) {
+        hideEditorTooltip();
+        return;
+    }
+
+    const badgeText = hit.severity === "error" ? "Error:" : "Warning:";
+    EditorTooltip.setAttribute("data-severity", hit.severity);
+    EditorTooltip.innerHTML = "";
+    const badgeEl = document.createElement("span");
+    badgeEl.className = "tooltip-badge";
+    badgeEl.textContent = badgeText;
+    const msgEl = document.createElement("span");
+    msgEl.textContent = hit.message;
+    EditorTooltip.appendChild(badgeEl);
+    EditorTooltip.appendChild(msgEl);
+    EditorTooltip.hidden = false;
+
+    const margin = 8;
+    const tipRect = EditorTooltip.getBoundingClientRect();
+    let left = hit.rect.left;
+    if (left + tipRect.width > window.innerWidth - margin) {
+        left = Math.max(margin, window.innerWidth - tipRect.width - margin);
+    }
+    let top = hit.rect.top - tipRect.height - 6;
+    if (top < margin) {
+        top = hit.rect.bottom + 6;
+    }
+    EditorTooltip.style.left = left + "px";
+    EditorTooltip.style.top = top + "px";
 }
 
 function renderHighlightedEditor() {
+    hideEditorTooltip();
     if (typeof highlightSteamMarkdown === "function") {
         HighlightedTextArea.innerHTML = highlightSteamMarkdown(EditorTextArea.value);
     } else {
@@ -124,6 +190,8 @@ function updateLineNumbers() {
 
 // Keep mirror and line numbers synced on scroll and resize
 EditorTextArea.addEventListener("scroll", syncEditorScroll, { passive: true });
+EditorTextArea.addEventListener("mousemove", handleEditorHover, { passive: true });
+EditorTextArea.addEventListener("mouseleave", hideEditorTooltip, { passive: true });
 LineNumbersEl.addEventListener(
     "wheel",
     function (event) {

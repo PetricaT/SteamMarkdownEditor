@@ -243,6 +243,63 @@ textarea#editor.no-wrap {
     color: #7D8E9F;
 }
 
+.diag-warning {
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-color: #FFD02C;
+    text-decoration-thickness: 1.25px;
+    text-underline-offset: 2px;
+    text-decoration-skip-ink: none;
+}
+
+.diag-error {
+    color: #FF8C82;
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-color: #FF4438;
+    text-decoration-thickness: 1.25px;
+    text-underline-offset: 2px;
+    text-decoration-skip-ink: none;
+}
+
+#editor-tooltip {
+    position: fixed;
+    z-index: 1000;
+    pointer-events: none;
+    max-width: 360px;
+    padding: 5px 8px;
+    background: linear-gradient(to bottom, #243242, #161f2b);
+    border: 1px solid #536476;
+    border-left-width: 3px;
+    border-radius: 2px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.75);
+    color: #e4ebf2;
+    font-family: "Motiva Sans", Meiryo, "Noto Sans", "Microsoft Sans Serif", sans-serif;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+#editor-tooltip[data-severity="warning"] {
+    border-left-color: #FFD02C;
+}
+
+#editor-tooltip[data-severity="error"] {
+    border-left-color: #FF4438;
+}
+
+#editor-tooltip .tooltip-badge {
+    font-weight: bold;
+    margin-right: 6px;
+}
+
+#editor-tooltip[data-severity="warning"] .tooltip-badge {
+    color: #FFD02C;
+}
+
+#editor-tooltip[data-severity="error"] .tooltip-badge {
+    color: #FF6B60;
+}
+
 .untrusted-domain {
     all: unset;
     font-size: 10px;
